@@ -1,0 +1,50 @@
+# Descriptive configuration for the WakeUp web service on Render.
+# The live service already exists and is managed on Render; this file
+# documents the intended settings. Review carefully before applying it
+# as a blueprint (applying can change live settings), and never put real
+# values in this file: every environment variable below is a secret set
+# on Render (sync: false).
+#
+# healthCheckPath is liveness only (/healthz answers 200 whenever the
+# process is up), so target health can never block a deployment or
+# restart-loop this service. The honest detailed status is /status,
+# for external monitoring; do not point the platform health check at it.
+# An external monitor should poll /status and alert on non-200: a ping
+# regression keeps /healthz green and only turns /status to 503.
+#
+# autoDeploy is NOT gated by CI (Render deploys main immediately, CI
+# runs in parallel). See README "Deployment" for the mitigations.
+services:
+  - type: web
+    name: WakeUp
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    numInstances: 1
+    # Zero dependencies: nothing to install at build time.
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SERVICE_1_WAKEUP_URL
+        sync: false
+      - key: SERVICE_2_WAKEUP_URL
+        sync: false
+      - key: WAKEUP_PASSWORD
+        sync: false
+      # Optional per-service passwords (override the shared one) and
+      # optional non-secret expected-response markers. Declared here
+      # with sync: false so applying this blueprint does not drop them
+      # if they are set live; declaring them does not set any value.
+      - key: SERVICE_1_PASSWORD
+        sync: false
+      - key: SERVICE_2_PASSWORD
+        sync: false
+      - key: SERVICE_1_EXPECTED_TEXT
+        sync: false
+      - key: SERVICE_2_EXPECTED_TEXT
+        sync: false

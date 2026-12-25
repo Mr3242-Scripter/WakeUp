@@ -1,0 +1,13 @@
+{
+  "name": "wakeup",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Keeps configured services awake with authenticated periodic pings",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.test.js && node test/unit.test.js"
+  },
+  "engines": {
+    "node": "20.x || 22.x || 24.x"
+  }
+}
