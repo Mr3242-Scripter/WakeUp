@@ -24,6 +24,23 @@ const MAX_BODY_BYTES = 16_384;
 const USER_AGENT = 'WakeUp/1.3 (authenticated keep-alive ping)';
 const MAX_PASSWORD_LENGTH = 1024;
 
+// --- On/off switch --------------------------------------------------------
+// WAKEUP_ENABLED is the bidirectional switch: only an explicit
+// true/1/on/yes enables pinging. Unset, false, off, 0, no, or any other
+// value is OFF (safe default): no ping is sent at all. Setting it back
+// to true and restarting the service resumes the normal 3-9 minute
+// ping cycle with no code change.
+function parseEnabled(raw) {
+  if (typeof raw !== 'string') return false;
+  return ['true', '1', 'on', 'yes'].includes(raw.trim().toLowerCase());
+}
+const wakeUpEnabled = parseEnabled(process.env.WAKEUP_ENABLED);
+console.log(
+  wakeUpEnabled
+    ? 'WakeUp switch: ON (WAKEUP_ENABLED), pings enabled'
+    : 'WakeUp switch: OFF (WAKEUP_ENABLED not true), no pings will be sent',
+);
+
 // --- Configuration --------------------------------------------------------
 // Only the generic variable names below are supported. Target URLs,
 // passwords, and markers come from the host environment; no value is
@@ -268,6 +285,12 @@ async function pingTarget(target, retryDelayMs = RETRY_DELAY_MS) {
 async function runCycle() {
   const startedAt = new Date();
   let results = [];
+  if (!wakeUpEnabled) {
+    // Switch OFF: send nothing, ever, until WAKEUP_ENABLED=true + restart.
+    lastCycle = { startedAt, completedAt: new Date(), results };
+    console.log('WakeUp ping cycle: skipped, switch OFF');
+    return lastCycle;
+  }
   if (configuredTargets.length > 0) {
     // Ping in parallel so a slow target does not delay the other. A
     // partially configured deployment still pings the usable target;
@@ -295,7 +318,7 @@ function nextDelayMs(allOk, random = Math.random) {
 }
 
 function scheduleNext() {
-  if (shuttingDown) return;
+  if (shuttingDown || !wakeUpEnabled) return;
   const allOk =
     configComplete &&
     lastCycle !== null &&
@@ -311,7 +334,7 @@ function scheduleNext() {
 }
 
 function startCycle() {
-  if (shuttingDown || cycleRunning) return;
+  if (shuttingDown || cycleRunning || !wakeUpEnabled) return;
   cycleRunning = runCycle()
     .catch(() => {
       // Per-target errors are already handled; this guards the scheduler
@@ -340,7 +363,7 @@ function liveness() {
   return { ok: true, service: 'WakeUp', status: 'up' };
 }
 
-function health(now = Date.now(), cycle = lastCycle, complete = configComplete, configured = configuredTargets.length) {
+function health(now = Date.now(), cycle = lastCycle, complete = configComplete, configured = configuredTargets.length, enabled = wakeUpEnabled) {
   const completedAt = cycle ? cycle.completedAt.getTime() : null;
   const fresh = completedAt !== null && now - completedAt <= FRESHNESS_MS;
   const healthy = cycle === null ? null : cycle.results.filter((r) => r.ok).length;
@@ -351,9 +374,10 @@ function health(now = Date.now(), cycle = lastCycle, complete = configComplete, 
     cycle.results.length === EXPECTED_TARGETS &&
     healthy === EXPECTED_TARGETS;
   return {
-    ok,
+    ok: enabled && ok,
+    enabled,
     service: 'WakeUp',
-    status: ok ? 'ok' : cycle === null ? 'starting' : 'degraded',
+    status: !enabled ? 'disabled' : ok ? 'ok' : cycle === null ? 'starting' : 'degraded',
     targets: {
       expected: EXPECTED_TARGETS,
       configured,
@@ -409,7 +433,7 @@ function sendHome(res, headOnly) {
     '<style>body{font-family:system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0}main{text-align:center;padding:1rem}</style>' +
     '</head><body>' +
     '<main><h1>WakeUp</h1>' +
-    '<p>Keeping configured services awake with an authenticated ping every 3-9 minutes.</p>' +
+     (h.enabled ? '<p>Keeping configured services awake with an authenticated ping every 3-9 minutes.</p>' : '<p>Ping switch is OFF: no pings are being sent.</p>') +
     `<p>Status: <strong>${escapeHtml(h.status)}</strong></p>` +
     `<p>Services configured: ${escapeHtml(h.targets.configured)}/${escapeHtml(h.targets.expected)}` +
     ` &middot; healthy at last ping: ${escapeHtml(h.targets.healthy === null ? 'unknown' : h.targets.healthy)}</p>` +
@@ -535,4 +559,6 @@ module.exports = {
   pingTarget,
   liveness,
   health,
+  parseEnabled,
+  wakeUpEnabled,
 };
