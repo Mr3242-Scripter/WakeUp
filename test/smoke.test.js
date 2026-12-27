@@ -84,7 +84,8 @@ async function main() {
       assert.strictEqual(status.status, 503);
       const statusBody = await status.json();
       assert.strictEqual(statusBody.ok, false);
-      assert.strictEqual(statusBody.status, 'degraded');
+      assert.strictEqual(statusBody.status, 'disabled');
+      assert.strictEqual(statusBody.enabled, false);
       assert.strictEqual(statusBody.targets.configured, 0);
 
       // Query strings must not break routing.
@@ -96,7 +97,7 @@ async function main() {
       assert.strictEqual(home.status, 200);
       const homeBody = await home.text();
       assert.match(homeBody, /WakeUp/);
-      assert.match(homeBody, /degraded/);
+      assert.match(homeBody, /disabled/);
       assert.doesNotMatch(homeBody, /Service 1|Service 2|error|next ping/i);
 
       // Strict routing and methods.
@@ -118,6 +119,7 @@ async function main() {
   // configured, nothing secret or target-like is logged or exposed.
   {
     const { child, base, output } = await boot({
+      WAKEUP_ENABLED: 'true',
       SERVICE_1_WAKEUP_URL: 'http://service-one.invalid/WakeUp',
       SERVICE_2_WAKEUP_URL: '   ',
       WAKEUP_PASSWORD: 'fake-test-password',
@@ -144,6 +146,7 @@ async function main() {
   // (exit code 0) with a ping cycle in flight.
   {
     const { child, base, output } = await boot({
+      WAKEUP_ENABLED: 'true',
       SERVICE_1_WAKEUP_URL: 'https://service-one.invalid/WakeUp',
       SERVICE_2_WAKEUP_URL: 'https://service-two.invalid/WakeUp',
       WAKEUP_PASSWORD: 'fake-test-password',
@@ -166,6 +169,7 @@ async function main() {
   // configuration: only one copy is counted/pinged and status degrades.
   {
     const { child, base, output } = await boot({
+      WAKEUP_ENABLED: 'true',
       SERVICE_1_WAKEUP_URL: 'https://service-one.invalid/WakeUp',
       SERVICE_2_WAKEUP_URL: 'https://service-one.invalid/WakeUp',
       WAKEUP_PASSWORD: 'fake-test-password',
