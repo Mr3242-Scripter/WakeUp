@@ -16,6 +16,7 @@ Set these environment variables on the host:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
+| `WAKEUP_ENABLED` | yes, to ping | On/off switch: `true`/`1`/`on`/`yes` sends pings; unset or any other value is OFF and sends nothing. Flip it and restart to resume |
 | `SERVICE_1_WAKEUP_URL` | yes | HTTPS endpoint of the first service |
 | `SERVICE_2_WAKEUP_URL` | yes | HTTPS endpoint of the second service |
 | `WAKEUP_PASSWORD` | unless both per-service passwords are set | Shared password, sent as the `X-WakeUp-Password` header |
