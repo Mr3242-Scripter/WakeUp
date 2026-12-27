@@ -30,6 +30,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Bidirectional ping switch: true = pings resume, anything
+      # else (including unset) = OFF, no pings sent. Set on Render.
+      - key: WAKEUP_ENABLED
+        sync: false
       - key: SERVICE_1_WAKEUP_URL
         sync: false
       - key: SERVICE_2_WAKEUP_URL
