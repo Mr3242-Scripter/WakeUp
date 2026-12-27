@@ -22,6 +22,7 @@ const {
   pingTarget,
   liveness,
   health,
+  parseEnabled,
 } = require('../server.js');
 
 const target = {
@@ -77,17 +78,30 @@ async function main() {
       { name: 'Service 2', ok: true },
     ],
   };
-  assert.strictEqual(health(now, freshOk, true).ok, true);
-  assert.strictEqual(health(now, freshOk, false).status, 'degraded');
+  assert.strictEqual(health(now, freshOk, true, 2, true).ok, true);
+  assert.strictEqual(health(now, freshOk, false, 2, true).status, 'degraded');
   const stale = { ...freshOk, completedAt: new Date(now - 14 * 60_000) };
-  assert.strictEqual(health(now, stale, true).status, 'degraded');
+  assert.strictEqual(health(now, stale, true, 2, true).status, 'degraded');
   const partial = {
     completedAt: new Date(now),
     results: [{ name: 'Service 1', ok: true }],
   };
-  assert.strictEqual(health(now, partial, true).status, 'degraded');
-  assert.strictEqual(health(now, null, true).status, 'starting');
+  assert.strictEqual(health(now, partial, true, 2, true).status, 'degraded');
+  assert.strictEqual(health(now, null, true, 2, true).status, 'starting');
 
+
+  // On/off switch: only explicit true/1/on/yes enables; unset or
+  // anything else is OFF (safe default), disabled health is honest.
+  assert.strictEqual(parseEnabled('true'), true);
+  assert.strictEqual(parseEnabled(' ON '), true);
+  assert.strictEqual(parseEnabled('1'), true);
+  assert.strictEqual(parseEnabled('false'), false);
+  assert.strictEqual(parseEnabled('off'), false);
+  assert.strictEqual(parseEnabled(undefined), false);
+  assert.strictEqual(parseEnabled('banana'), false);
+  assert.strictEqual(health(now, freshOk, true, 2, false).status, 'disabled');
+  assert.strictEqual(health(now, freshOk, true, 2, false).ok, false);
+  assert.strictEqual(health(now, freshOk, true, 2, false).enabled, false);
 
   // buildTarget: per-service password wins over shared; a blank
   // per-service value overrides instead of falling back; an over-long
@@ -136,9 +150,9 @@ async function main() {
 
   // Health: configured count is honoured and a backwards clock cannot
   // publish a negative age.
-  assert.strictEqual(health(now, freshOk, true, 2).targets.configured, 2);
+  assert.strictEqual(health(now, freshOk, true, 2, true).targets.configured, 2);
   const future = { ...freshOk, completedAt: new Date(now + 5 * 60_000) };
-  assert.strictEqual(health(now, future, true, 2).lastPingAgeMinutes, 0);
+  assert.strictEqual(health(now, future, true, 2, true).lastPingAgeMinutes, 0);
 
   // Ping behaviour with stubbed fetch.
   const calls = [];
